@@ -1,25 +1,51 @@
 # Joplin plugin: Populate agenda
 
-This is a Joplin plugin that populates date headings to set up an agenda for the week. It's pretty specific to my personal workflow.
+This is a Joplin plugin that populates date headings and pre-fills agenda items to set up an agenda for the week. It's pretty specific to my personal workflow.
+
+## Insert a week
+
+Place the cursor where the agenda should go and click **Pre-fill agenda template for a given week** in the editor toolbar. Pick any date in the week you want. The picker opens on the upcoming Monday, or today if it is Monday.
+
+Check **Include weekend** to extend the displayed range through Sunday. Click **Insert week** to add the dates from newest to oldest. **Cancel** or **Escape** closes the picker.
+
+![Choosing a week and inserting tasks in Joplin](preview.gif)
+
+## Recurring tasks
+
+Copy this example block into your agenda note and edit the bullets. Put one task on each `- ` line. The plugin adds the checkboxes when it inserts the week.
+
+```markdown
+<!-- agenda-seeds:start -->
+## Daily
+- Check my calendar
+- Do a thing that has to be done every day
+
+## Weekdays
+- Send out daily newsletter
+
+## Wednesday
+- Check the status of thing
+
+## Weekends
+- Do a thing that needs to be done on Sat and Sun
+<!-- agenda-seeds:end -->
+```
+
+Use one pair of markers, each on its own line. Inside the block, use level-two headings (`##`) with the group names below. All groups are optional.
 
 ## Installing
 
 To install the plugin, download the jpl file from _Releases_ and add it to Joplin manually using the instructions [here](https://joplinapp.org/plugins/#installing-a-plugin).
 
-![a gif showing the plugin](preview.gif)
-
 ## Code
 
-The main two files to look at are:
-
-- `/src/index.ts`, which contains the entry point for the plugin source code.
-- `/src/manifest.json`, which is the plugin manifest. It contains information such as the plugin a name, version, etc.
+The toolbar command lives in `src/index.ts`. The calendar picker is in `src/weekPicker.js`, and `src/agenda.ts` reads the seed groups and generates the Markdown.
 
 When developing and ready to release a new version, update the version number in `manifest.json`, add the built `jpl` file from the `publish/` directory as a new release, and associate a new git tag to the relevant commit.
 
 ## Building the plugin
 
-The plugin is built using Webpack, which creates the compiled code in `/dist`. A JPL archive will also be created at the root, which can use to distribute the plugin.
+Webpack writes the compiled plugin to `dist/` and the installable `.jpl` archive to `publish/`.
 
 To build the plugin, simply run `npm run dist`.
 

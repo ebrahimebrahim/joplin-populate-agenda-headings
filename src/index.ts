@@ -1,62 +1,58 @@
 import joplin from 'api';
 import { ToolbarButtonLocation } from 'api/types';
+import { readSeeds, renderAgenda } from './agenda';
 
-function getDayOffsetFromToday(offset: number): Date {
-	const date = new Date();
-	date.setDate(date.getDate() + offset);
-	return date;
+async function currentNoteBody(): Promise<string | undefined> {
+	try {
+		const body = await joplin.commands.execute('editor.execCommand', { name: 'getValue' });
+		if (typeof body === 'string') return body;
+	} catch {
+		// Editors without CodeMirror's getValue can still use the saved Markdown.
+	}
+	const note = await joplin.workspace.selectedNote();
+	return note?.body;
 }
 
 joplin.plugins.register({
 	onStart: async function() {
-
 		const dialogs = joplin.views.dialogs;
 		const dialogHandle = await dialogs.create('chooseWeekDialog');
-		await dialogs.setHtml(dialogHandle, "Start from which Monday?");
+		await dialogs.setHtml(dialogHandle, '<agenda-week-picker></agenda-week-picker>');
+		await dialogs.addScript(dialogHandle, 'weekPicker.js');
+		await dialogs.setButtons(dialogHandle, [
+			{ id: 'ok', title: 'Insert week' },
+			{ id: 'cancel', title: 'Cancel' },
+		]);
 
 		await joplin.commands.register({
 			name: 'seedAgenda',
 			label: 'Pre-fill agenda template for a given week',
 			iconName: 'fa fa-tasks',
 			execute: async () => {
-
-				const today = new Date();
-				const nextMon = getDayOffsetFromToday(((8-today.getDay())%7));
-				const prevMon = getDayOffsetFromToday(((1-today.getDay())%7));
-
-				const buttons = [
-					{id:'prev', title:prevMon.toDateString()},
-					{id:'next', title:nextMon.toDateString()},
-					{id:'cancel', title:'Cancel'}
-				];
-
-				const buttonIdToDate = {
-					'prev': prevMon,
-					'next': nextMon,
-				};
-
-				await dialogs.setButtons(dialogHandle, buttons);
-
 				const choice = await dialogs.open(dialogHandle);
+				if (choice.id !== 'ok') return;
 
-				if (choice.id == 'cancel') return;
-
-				const numDaysToCover = 5;
-				const d = buttonIdToDate[choice.id];
-				d.setDate(d.getDate()+numDaysToCover-1);
-				let textToInsert = '';
-				for (let i=0; i<numDaysToCover; ++i) {
-					const s = d.toDateString();
-					textToInsert += `**${s}**\n- [ ] add some tasks\n`;
-					if (i!=numDaysToCover-1)
-						textToInsert += '\n';
-					d.setDate(d.getDate()-1);
+				const week = choice.formData?.agendaWeek;
+				const start = new Date(week?.start);
+				const end = new Date(week?.end);
+				if (!(start <= end)) {
+					await dialogs.showMessageBox('Choose a date to insert a week.');
+					return;
+				}
+				const body = await currentNoteBody();
+				if (body === undefined) return;
+				let textToInsert: string;
+				try {
+					const seeds = readSeeds(body);
+					textToInsert = renderAgenda(seeds, start, end);
+				} catch (error) {
+					await dialogs.showMessageBox(error.message);
+					return;
 				}
 				await joplin.commands.execute('insertText', textToInsert);
 			},
 		});
 
-		await joplin.views.toolbarButtons.create('seedAgenda','seedAgenda', ToolbarButtonLocation.EditorToolbar);
-
+		await joplin.views.toolbarButtons.create('seedAgenda', 'seedAgenda', ToolbarButtonLocation.EditorToolbar);
 	},
 });
